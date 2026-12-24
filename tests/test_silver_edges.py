@@ -86,3 +86,20 @@ def test_order_amount_is_rounded_to_two_places(spark, tmp_path):
     p = tmp_path
     amt = (spark.read.format("delta").load(str(p / "sv")).filter("order_id = 'AMT'").collect()[0].order_amount)
     assert round(amt, 2) == 52.47
+
+
+def test_gold_reconciles_a_batch_with_nothing_delivered(spark, tmp_path):
+    # Every row is Cancelled, so the delivered revenue tables are empty and their
+    # SUM is NULL. That used to raise a TypeError inside reconcile().
+    from gold import run_gold
+    land = tmp_path / "land"; land.mkdir(exist_ok=True)
+    write(land / "batch.csv", [row("C1", order_status="Cancelled"), row("C2", order_status="Returned")])
+    p = dict(land=str(land), b=str(tmp_path / "b"), ck=str(tmp_path / "ck"),
+             sv=str(tmp_path / "sv"), sr=str(tmp_path / "sr"), g=str(tmp_path / "g"))
+    run_bronze(spark, p["land"], p["b"], p["ck"])
+    ok, bad = run_silver(spark, p["b"], p["sv"], p["sr"])
+    assert ok == 2 and bad == 0
+    res = run_gold(spark, p["sv"], p["g"])
+    assert res["silver_delivered_revenue"] == 0.0
+    assert res["city_sales"] == 0.0 and res["city_sales_ok"] is True
+    assert res["payment_mode_analysis_ok"] is True
