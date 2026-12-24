@@ -39,12 +39,12 @@ cd src
 python generate_data.py ../data/landing
 python run_pipeline.py --reset
 python export_demo.py             # refreshes docs/data.json for the demo page
-python -m pytest ../tests -q      # 11 Spark-backed tests (about 5 min on 1 core)
+python -m pytest ../tests -q      # 12 Spark-backed tests (about 5 min on 1 core)
 ```
 To see incremental ingestion, run the pipeline with only `orders_batch_1.csv` in `data/landing`, then add `orders_batch_2.csv` and run again.
 
 ## Tests
-Eleven tests run real Spark jobs: each of the six rules fires with its own reason, the discount and payment-mode boundaries are pinned, a row breaking two rules reports both, null and malformed values are rejected without crashing, valid + rejected rows always equal bronze rows, re-running with no new files ingests nothing, a duplicate order ID arriving in a later batch is rejected (earliest copy kept), and the gold revenue tables count only delivered orders and reconcile to Silver, while the payment table reconciles to all valid orders. Writing these caught a real bug: a blank payment mode slipped through rule R6 (fixed).
+Twelve tests run real Spark jobs: a batch with nothing delivered still reconciles to zero, each of the six rules fires with its own reason, the discount and payment-mode boundaries are pinned, a row breaking two rules reports both, null and malformed values are rejected without crashing, valid + rejected rows always equal bronze rows, re-running with no new files ingests nothing, a duplicate order ID arriving in a later batch is rejected (earliest copy kept), and the gold revenue tables count only delivered orders and reconcile to Silver, while the payment table reconciles to all valid orders. Writing these caught a real bug: a blank payment mode slipped through rule R6 (fixed).
 
 ## Limitations / next steps
 - Synthetic data, single machine, no orchestration or scheduling.
