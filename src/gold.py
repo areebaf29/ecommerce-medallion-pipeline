@@ -22,14 +22,21 @@ def run_gold(spark, silver_valid, gold_dir):
         df.write.format("delta").mode("overwrite").save(f"{gold_dir}/{name}")
     return reconcile(spark, s, delivered, gold_dir)
 
+def _sum_or_zero(df, column):
+    """SUM over no rows is NULL, which round() cannot handle: a batch with nothing
+    delivered would otherwise crash reconciliation instead of reporting zero."""
+    total = df.agg(F.sum(column)).first()[0]
+    return round(total or 0.0, 2)
+
+
 def reconcile(spark, valid, delivered, gold_dir):
     """Every gold revenue table must add up to the same delivered revenue in silver."""
-    base = round(delivered.agg(F.sum("order_amount")).first()[0], 2)
+    base = _sum_or_zero(delivered, "order_amount")
     res = {"silver_delivered_revenue": base}
     for n in ["city_sales", "category_sales", "product_revenue"]:
-        tot = round(spark.read.format("delta").load(f"{gold_dir}/{n}").agg(F.sum("revenue")).first()[0], 2)
+        tot = _sum_or_zero(spark.read.format("delta").load(f"{gold_dir}/{n}"), "revenue")
         res[n] = tot; res[n + "_ok"] = abs(tot - base) < 0.05
-    allv = round(valid.agg(F.sum("order_amount")).first()[0], 2)   # payment table covers ALL valid orders, any status
-    pay = round(spark.read.format("delta").load(f"{gold_dir}/payment_mode_analysis").agg(F.sum("gross_amount")).first()[0], 2)
+    allv = _sum_or_zero(valid, "order_amount")   # payment table covers ALL valid orders, any status
+    pay = _sum_or_zero(spark.read.format("delta").load(f"{gold_dir}/payment_mode_analysis"), "gross_amount")
     res["silver_all_valid_amount"] = allv; res["payment_mode_analysis"] = pay; res["payment_mode_analysis_ok"] = abs(pay - allv) < 0.05
     return res
