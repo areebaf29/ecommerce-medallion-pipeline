@@ -1,5 +1,6 @@
 """Export gold tables + rejection stats from the Delta lakehouse to JSON for the static demo site."""
 import json
+from typing import Any
 from pathlib import Path
 from pyspark.sql import functions as F
 from spark_session import get_spark
@@ -7,8 +8,8 @@ ROOT = Path(__file__).resolve().parent.parent; L = ROOT / "lakehouse"
 spark = get_spark(); spark.sparkContext.setLogLevel("ERROR")
 rd = lambda p: spark.read.format("delta").load(str(L / p))
 rows = lambda df: [r.asDict() for r in df.collect()]
-out = {n: rows(rd(f"gold/{n}")) for n in ["city_sales", "category_sales", "product_revenue", "payment_mode_analysis"]}
-for k in out:
+out: dict[str, Any] = {n: rows(rd(f"gold/{n}")) for n in ["city_sales", "category_sales", "product_revenue", "payment_mode_analysis"]}
+for k in list(out):
     for r in out[k]:
         for c, v in r.items():
             if hasattr(v, "item"): r[c] = v.item()
