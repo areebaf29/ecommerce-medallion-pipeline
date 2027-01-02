@@ -3,7 +3,6 @@ idempotent re-runs, cross-batch duplicates and gold reconciliation."""
 import sys, pathlib, csv
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 import pytest
-from pyspark.sql import functions as F
 from spark_session import get_spark
 from bronze import run_bronze
 from silver import run_silver
